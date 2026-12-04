@@ -432,8 +432,8 @@ func row(role string, source string, more ...string) string {
 
 func TestAutomaticServerExclusions(t *testing.T) {
 	t.Parallel()
-	sources := "\nconfig source 'primary'\n\toption type 'subscription'\n\toption url 'https://primary.example/sub'\n" +
-		"\nconfig source 'backup'\n\toption type 'subscription'\n\toption url 'https://backup.example/sub'\n"
+	sources := "\nconfig source 'primary'\n\toption label 'primary'\n\toption type 'subscription'\n\toption url 'https://primary.example/sub'\n" +
+		"\nconfig source 'backup'\n\toption label 'backup'\n\toption type 'subscription'\n\toption url 'https://backup.example/sub'\n"
 	servers := map[string][]SubscriptionServer{
 		"primary": subscriptionList("Good primary", "Bad primary"),
 		"backup":  subscriptionList("Good backup", "Bad backup"),
