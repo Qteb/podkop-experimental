@@ -338,20 +338,8 @@ function dnsServersTable(section, routing) {
   // it): the servers of the rule, or the source directly. The provider's row has no detour: its
   // servers are the internet provider's, reached the way they are.
   column = table.option(form.ListValue, "via", _("Through"));
-  const canRouteDNS = (rule) => {
-    const sources = uci.sections("podkop", "source");
-    const members = uci.sections("podkop", "member");
-    return (
-      rule.enabled !== "0" &&
-      main.ruleExit(rule, sources, members) === "servers" &&
-      !members.some(
-        (row) =>
-          row.section === rule[".name"] &&
-          row.role === "fallback" &&
-          row.source === "direct",
-      )
-    );
-  };
+  const canRouteDNS = (rule) =>
+    dnsRules().some((candidate) => candidate[".name"] === rule[".name"]);
   keepUndrawn(column);
   column.renderWidget = function (section_id, option_index, cfgvalue) {
     this.keylist = [];

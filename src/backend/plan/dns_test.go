@@ -226,8 +226,6 @@ func TestDNSRoutingCustomAndUnsafeRules(t *testing.T) {
 	}
 	_, err := buildRules(t, vpn+base+rows, nil)
 	require.ErrorContains(t, err, "DNS rule")
-	_, err = buildRules(t, vpn+base+main+dnsRow("provider", ""), nil)
-	require.ErrorContains(t, err, "the provider's DNS cannot use the VPN")
 	realIPs := strings.Replace(main, "config section 'main'\n", "config section 'main'\n\toption resolve_real_ip_for_routing '1'\n", 1)
 	_, err = buildRules(t, split+base+realIPs+rows, nil)
 	require.ErrorContains(t, err, "resolves real IPs with the primary DNS")

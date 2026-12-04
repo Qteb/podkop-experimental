@@ -51,6 +51,19 @@ func TestLoadNoSettings(t *testing.T) {
 	require.Error(t, err)
 }
 
+func TestLoadDNSRoutingRejectsProviderThroughVPN(t *testing.T) {
+	t.Parallel()
+	for _, mode := range []string{"provider", "custom"} {
+		settings := "config settings 'settings'\n\toption config_version '2'\n" +
+			"\toption dns_routing 'vpn'\n\toption dns_rule 'main'\n\toption dns_resolver '" + mode + "'\n" +
+			"\nconfig dns_server\n\toption type 'provider'\n"
+		parsed, err := uci.Parse([]byte(settings))
+		require.NoError(t, err)
+		_, err = Load(parsed)
+		require.ErrorContains(t, err, "the provider's DNS cannot use the VPN")
+	}
+}
+
 func TestValues(t *testing.T) {
 	t.Parallel()
 	for _, text := range []string{"1.2.3.4", "0.0.0.0", "255.255.255.255", "10.0.0.1"} {
