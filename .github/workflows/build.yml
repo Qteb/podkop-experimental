@@ -11,6 +11,9 @@ on:
       only:
         description: "Only these architectures of podkop, comma-separated (empty: all), e.g. x86_64,aarch64_cortex-a53"
         default: ""
+      version:
+        description: "Package version for a test build, e.g. 0.8.24.2 (empty: use the ref or date)"
+        default: ""
 
 permissions:
   contents: write
@@ -26,8 +29,18 @@ jobs:
         with:
           fetch-depth: 0
       - id: version
+        env:
+          TEST_VERSION: ${{ inputs.version }}
         run: |
-          VERSION=$(git describe --tags --exact-match 2>/dev/null || echo "0.$(date +%d%m%Y)")
+          if [ -n "$TEST_VERSION" ]; then
+            if ! [[ "$TEST_VERSION" =~ ^[0-9]+(\.[0-9]+)+$ ]]; then
+              echo "::error::Use a numeric package version such as 0.8.24.2"
+              exit 1
+            fi
+            VERSION="$TEST_VERSION"
+          else
+            VERSION=$(git describe --tags --exact-match 2>/dev/null || echo "0.$(date +%d%m%Y)")
+          fi
           # a tag is written v0.8.0; the builds take the number and add the letter where the
           # package manager wants it (sdk/build.sh, Dockerfile-ipk)
           VERSION=${VERSION#v}
@@ -45,8 +58,14 @@ jobs:
     steps:
       - uses: actions/checkout@v5.0.0
       - id: gen
+        env:
+          ONLY_ARCHITECTURES: ${{ inputs.only }}
         run: |
-          python3 sdk/gen-matrix.py --ipk-release 24.10.8 --apk-release 25.12.5 ${{ inputs.only && format('--only {0}', inputs.only) || '' }} > matrix.json
+          args=(--ipk-release 24.10.8 --apk-release 25.12.5)
+          if [ -n "$ONLY_ARCHITECTURES" ]; then
+            args+=(--only "$ONLY_ARCHITECTURES")
+          fi
+          python3 sdk/gen-matrix.py "${args[@]}" > matrix.json
           echo "matrix=$(jq -c . matrix.json)" >> "$GITHUB_OUTPUT"
           jq -r '.include[] | "\(.format) \(.pkgarch) \(.image)"' matrix.json >> "$GITHUB_STEP_SUMMARY"
 
@@ -133,7 +152,7 @@ jobs:
         with:
           name: podkop-${{ matrix.format }}-${{ matrix.pkgarch }}
           path: out/podkop-*.${{ matrix.format }}
-          retention-days: 1
+          retention-days: 14
           if-no-files-found: error
 
   build:
@@ -199,7 +218,7 @@ jobs:
         with:
           name: release-files-${{ github.ref_name }}-${{ matrix.package_type }}
           path: ./filtered-bin/${{ matrix.package_type }}/*.${{ matrix.package_type }}
-          retention-days: 1
+          retention-days: 14
           if-no-files-found: error
 
   release:
