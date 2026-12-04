@@ -468,10 +468,8 @@ type builder struct {
 	// detouring: a detour cure is being applied (exits.go applyDetour), so a server it reaches
 	// does not take one of its own, which could close a loop
 	detouring bool
-	// dnsServerDetoured tells that the single "dns-server" goes through a detour
-	// (dns_detour_section or the "via" of a lone row): sing-box's own lookups then take the
-	// bootstrap server instead, or they would loop through that detour (buildRoute)
-	dnsServerDetoured bool
+	// dnsDetours are the outbounds explicitly selected for the DNS upstreams.
+	dnsDetours []string
 	// devicesOf are the devices of each rule and those it routes whole, by its name (devices.go)
 	devicesOf map[string]model.RuleDevices
 
@@ -554,12 +552,16 @@ func build(config *model.Config, facts Facts, options Options) (*Result, *builde
 	b.bitTorrentMode, b.bitTorrentSection = b.bitTorrent()
 	b.readDevices()
 	b.buildInbounds()
-	err := b.buildOutbounds()
+	err := b.buildExits()
 	if err != nil {
 		return nil, nil, err
 	}
 	dns, err := b.buildDNS()
 	if err != nil {
+		return nil, nil, err
+	}
+	b.renameOldTags()
+	if err := b.checkDNSDetours(); err != nil {
 		return nil, nil, err
 	}
 	route, err := b.buildRoute()
@@ -740,14 +742,6 @@ func (b *builder) claim(tag string, owner string) string {
 	return candidate
 }
 
-func (b *builder) buildOutbounds() error {
-	if err := b.buildExits(); err != nil {
-		return err
-	}
-	b.renameOldTags()
-	return nil
-}
-
 // dnsServer makes a DNS server of the settings "type" and "host[:port][/path]".
 func dnsServer(serverType string, tag string, server string, resolver string, detour string) (*object, error) {
 	host, portText, path := splitServer(server)
@@ -831,6 +825,9 @@ func splitServer(server string) (host string, port string, path string) {
 // ("" directly).
 func upstreamServer(upstream model.DNSUpstream, tag string, detour string) (*object, error) {
 	if upstream.Type == model.DNSTypeProvider {
+		if upstream.Via != "" {
+			return nil, E.New("the provider's DNS cannot use a detour")
+		}
 		return newObject("type", "provider", "tag", tag), nil
 	}
 	host, _, _ := splitServer(upstream.Server)
@@ -845,20 +842,88 @@ func upstreamServer(upstream model.DNSUpstream, tag string, detour string) (*obj
 }
 
 // dnsDetour is the outbound a DNS server goes through: the selector of a rule its "via"
-// names, or the outbound of a source named by it. "" for a server that goes directly. A name
-// that is no rule and no source is left as a warning, and the server goes directly.
+// names, or the outbound of a source named by it. Only an empty "via" uses the direct route.
 func (b *builder) dnsDetour(via string) (string, error) {
 	if via == "" {
 		return "", nil
 	}
-	if b.config.Section(via) != nil {
-		return b.ruleOutbound(via), nil
+	if rule := b.config.Section(via); rule != nil {
+		if tags, found := b.tags.Rules[via]; found {
+			return tags.Selector, nil
+		}
+		return "", E.New("DNS rule ", b.names.RuleText(via), " must be enabled and use servers")
 	}
-	if b.config.Source(via) != nil {
-		return b.viaTag("", via, "")
+	if source := b.config.Source(via); source != nil {
+		if !source.Filled() {
+			return "", E.New("DNS source ", b.names.SourceText(via), " is not filled")
+		}
+		tag, err := b.viaTag("", via, "")
+		if err != nil {
+			return "", err
+		}
+		if tag != "" {
+			return tag, nil
+		}
+		// Subscriptions can be empty until their first refresh. Refuse DNS through
+		// this row until the source has an outbound, while the updater can still run.
+		return tagBlockOutbound, nil
 	}
-	b.warnOnce("the DNS server goes through ", via, ", which is no rule and no source: it goes directly")
-	return "", nil
+	return "", E.New("DNS detour ", strconv.Quote(via), " is no rule or source")
+}
+
+// checkDNSDetours checks the resolved outbound graph, including automatic fallbacks.
+func (b *builder) checkDNSDetours() error {
+	if len(b.dnsDetours) == 0 {
+		return nil
+	}
+	outbounds := make(map[string]*object, len(b.outbounds))
+	for _, entry := range b.outbounds {
+		outbound := entry.(*object)
+		tag, _ := outbound.get("tag")
+		outbounds[tag.(string)] = outbound
+	}
+	for _, tag := range b.dnsDetours {
+		if err := checkDNSOutbound(tag, outbounds); err != nil {
+			return E.Cause(err, "DNS detour ", strconv.Quote(tag))
+		}
+	}
+	return nil
+}
+
+func checkDNSOutbound(tag string, outbounds map[string]*object) error {
+	outbound := outbounds[tag]
+	if outbound == nil {
+		return nil // the engine validates outbound references and cycles
+	}
+	delete(outbounds, tag)
+	kind, _ := outbound.get("type")
+	detour, _ := outbound.get("detour")
+	next, _ := detour.(string)
+	if kind == "direct" && next == "" {
+		device, _ := outbound.get("bind_interface")
+		mark, _ := outbound.get("routing_mark")
+		routingMark, _ := strconv.ParseUint(fmt.Sprint(mark), 0, 32)
+		if (device == nil || device == "") && routingMark == 0 {
+			return E.New("the route can go directly through ", strconv.Quote(tag))
+		}
+	}
+	if next != "" {
+		if err := checkDNSOutbound(next, outbounds); err != nil {
+			return err
+		}
+	}
+	for _, field := range []string{"outbounds", "fallbacks"} {
+		value, _ := outbound.get(field)
+		choices, _ := value.([]any)
+		for _, choice := range choices {
+			if member, ok := choice.(string); ok {
+				if err := checkDNSOutbound(member, outbounds); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	return nil
 }
 
 // buildDNSServers puts in the DNS servers of the list under the tag every rule goes to: the one
@@ -877,26 +942,12 @@ func (b *builder) buildDNSServers() error {
 		}
 		upstreams = append(upstreams, upstream)
 	}
-	if len(upstreams) == 1 {
-		detour, err := b.dnsDetour(upstreams[0].Via)
-		if err != nil {
-			return err
-		}
-		b.dnsServerDetoured = detour != ""
-		server, err := upstreamServer(upstreams[0], tagDNSServer, detour)
-		if err != nil {
-			return err
-		}
-		b.dnsServers = append(b.dnsServers, server)
-		return nil
-	}
-	strategy := settings.DNSMode
-	if strategy != model.DNSModeFastest {
-		strategy = model.DNSModeOrder
-	}
-	var members []string
+	members := make([]string, 0, len(upstreams))
 	for index, upstream := range upstreams {
-		tag := tagDNSServer + "-" + strconv.Itoa(index+1)
+		tag := tagDNSServer
+		if len(upstreams) > 1 {
+			tag += "-" + strconv.Itoa(index+1)
+		}
 		detour, err := b.dnsDetour(upstream.Via)
 		if err != nil {
 			return E.Cause(err, "DNS server ", index+1)
@@ -906,7 +957,17 @@ func (b *builder) buildDNSServers() error {
 			return E.Cause(err, "DNS server ", index+1)
 		}
 		b.dnsServers = append(b.dnsServers, server)
+		if detour != "" {
+			b.dnsDetours = append(b.dnsDetours, detour)
+		}
 		members = append(members, tag)
+	}
+	if len(upstreams) == 1 {
+		return nil
+	}
+	strategy := settings.DNSMode
+	if strategy != model.DNSModeFastest {
+		strategy = model.DNSModeOrder
 	}
 	b.dnsServers = append(b.dnsServers, newObject("type", "group", "tag", tagDNSServer, "servers", stringsToAny(members), "strategy", strategy))
 	return nil
@@ -999,10 +1060,10 @@ func (b *builder) buildRoute() (*object, error) {
 	// of a host, a tunnel's included), with the mark that keeps it out of the proxy
 	// (ledger item 11). The interface of the settings binds it.
 	// The names sing-box itself looks up (the addresses of the servers, of the downloaded
-	// lists) must resolve directly: when the single "dns-server" goes through a detour, taking
-	// it here would close a loop through that detour, so the bootstrap server is used.
+	// lists) use the bootstrap server if any DNS row uses a detour. The group could
+	// otherwise pick that same row while resolving the endpoint of its outbound.
 	resolver := tagDNSServer
-	if b.dnsServerDetoured {
+	if len(b.dnsDetours) != 0 {
 		resolver = tagBootstrapDNSServer
 	}
 	route := newObject("rules", nil, "rule_set", nil, "final", tagDirectOutbound,

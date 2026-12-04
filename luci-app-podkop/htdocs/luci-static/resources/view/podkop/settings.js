@@ -170,17 +170,31 @@ function dnsServersTable(section) {
   // it): the servers of the rule, or the source directly. The provider's row has no detour: its
   // servers are the internet provider's, reached the way they are.
   column = table.option(form.ListValue, "via", _("Through"));
+  const canRouteDNS = (rule) => {
+    const sources = uci.sections("podkop", "source");
+    const members = uci.sections("podkop", "member");
+    return (
+      rule.enabled !== "0" &&
+      main.ruleExit(rule, sources, members) === "servers" &&
+      !members.some(
+        (row) =>
+          row.section === rule[".name"] &&
+          row.role === "fallback" &&
+          row.source === "direct",
+      )
+    );
+  };
+  keepUndrawn(column);
   column.renderWidget = function (section_id, option_index, cfgvalue) {
     this.keylist = [];
     this.vallist = [];
     this.value("", _("directly"));
-    uci.sections("podkop", "section").forEach((rule) => {
-      const label = String(rule.label || "").trim() || rule[".name"];
-      this.value(
-        rule[".name"],
-        rule.enabled === "0" ? _("%s (off)").format(label) : label,
-      );
-    });
+    uci.sections("podkop", "section")
+      .filter((rule) => rule[".name"] === cfgvalue || canRouteDNS(rule))
+      .forEach((rule) => {
+        const label = String(rule.label || "").trim() || rule[".name"];
+        this.value(rule[".name"], label);
+      });
     uci.sections("podkop", "source").forEach((item) => {
       if (main.sourceFilled(item) && main.sourceKind(item)) {
         this.value(item[".name"], main.sourceLabel(item));
@@ -207,7 +221,10 @@ function dnsServersTable(section) {
       .sections("podkop", "section")
       .find((item) => item[".name"] === value);
     if (rule) {
-      return true;
+      return (
+        canRouteDNS(rule) ||
+        _("Choose an enabled rule with servers and without a direct fallback")
+      );
     }
     const item = uci
       .sections("podkop", "source")

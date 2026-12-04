@@ -198,6 +198,7 @@ The tab is one list; here its fields are grouped by topic.
 | Fields | What they set |
 |---|---|
 | DNS servers | rows of DoH, DoT, UDP or **The provider's DNS**, asked **in their order** or **the fastest first** (an IPv6 server as `[2001:4860:4860::8888]:853`); the bootstrap DNS; the TTL podkop gives in its answers |
+| Through | sends an individual DNS server through an enabled rule or source (`option via 'main'` in a `config dns_server` row). A missing or unsuitable route rejects the configuration. The selected rule must have no direct fallback. |
 | Addresses in DNS answers | for names outside the lists: **Prefer IPv4** (an IPv6 address only for a name without IPv4), **IPv4 only**, or **IPv4 and IPv6**. See [IPv6](#ipv6) |
 | IPv6 traffic | **Past podkop** or **Through podkop**. See [IPv6](#ipv6) |
 | Server check | the URLs, the interval and the tolerance of the delay checks of every rule; the download check |
@@ -207,6 +208,8 @@ The tab is one list; here its fields are grouped by topic.
 | Interfaces | the LAN interface podkop serves, and an output interface for its own connections |
 | YACD | the YACD dashboard: on or off, the interfaces it opens from, its key |
 | Other | Disable QUIC, the update interval of the lists, Dont Touch My DHCP!, the cache file, the log level, Exclude NTP, IPs excluded from routing |
+
+To keep client DNS on the selected routes, set **Through** on every DNS row and remove any provider DNS row. The bootstrap DNS still resolves the names needed to establish the connection. For proxy endpoints given by hostname, use a bootstrap server reachable before the proxy is up.
 
 ## BitTorrent
 

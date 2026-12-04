@@ -452,6 +452,9 @@ msgstr "Проверки не выполнены"
 msgid "Checks passed"
 msgstr "Проверки пройдены"
 
+msgid "Choose an enabled rule with servers and without a direct fallback"
+msgstr "Выберите включённое правило с серверами и без прямого резерва"
+
 msgid "Choose the devices YACD is opened from"
 msgstr "Выберите устройства, с которых открывается YACD"
 

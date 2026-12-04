@@ -113,9 +113,7 @@ func TestDNSOfListEmptyRow(t *testing.T) {
 	require.Error(t, err)
 }
 
-// TestDNSOfServerVia sends a DNS server through the selector of a rule its "via" names, or
-// through the outbound of a source named by it; a name that is neither is left as a warning
-// and the server goes directly.
+// TestDNSOfServerVia covers each type of detour and rejects invalid routes.
 func TestDNSOfServerVia(t *testing.T) {
 	t.Parallel()
 	base := "\nconfig source 'own'\n\toption type 'links'\n\tlist link 'vless://u@own.example:443?security=reality#Own'\n" +
@@ -129,16 +127,23 @@ func TestDNSOfServerVia(t *testing.T) {
 	servers, _ = dnsServersOf(t, base+fmt.Sprintf(via, "if1"))
 	require.Equal(t, "awg0", servers["dns-server"]["detour"])
 
-	result, err := buildRules(t, base+fmt.Sprintf(via, "nope"), nil)
-	require.NoError(t, err)
-	require.Contains(t, strings.Join(result.Warnings, "\n"), "no rule and no source")
-	servers, _ = dnsServersOf(t, base+fmt.Sprintf(via, "nope"))
-	require.Nil(t, servers["dns-server"]["detour"])
+	_, err := buildRules(t, base+fmt.Sprintf(via, "nope"), nil)
+	require.ErrorContains(t, err, "is no rule or source")
+	_, err = buildRules(t, base+ruleText("direct_only", row("server", "direct"))+fmt.Sprintf(via, "direct_only"), nil)
+	require.ErrorContains(t, err, "must be enabled and use servers")
+	withFallback := ruleText("fallback_rule", row("server", "own"), row("fallback", "direct"))
+	_, err = buildRules(t, base+withFallback+fmt.Sprintf(via, "fallback_rule"), nil)
+	require.ErrorContains(t, err, "the route can go directly")
+	_, err = buildRules(t, base+dnsRow("provider", "")+"\toption via 'main'\n", nil)
+	require.ErrorContains(t, err, "the provider's DNS cannot use a detour")
+
+	subscription := "\nconfig source 'sub'\n\toption type 'subscription'\n\toption url 'https://vpn.example/sub'\n"
+	servers, _ = dnsServersOf(t, base+subscription+fmt.Sprintf(via, "sub"))
+	require.Equal(t, tagBlockOutbound, servers["dns-server"]["detour"])
 }
 
 // TestDNSOfServerViaResolver: the names sing-box looks up itself (the addresses of the servers)
-// must resolve directly. When the single DNS server goes through a detour, the default domain
-// resolver takes the bootstrap server instead, or the lookup would loop through that detour.
+// must use the bootstrap server if any DNS server goes through a detour.
 func TestDNSOfServerViaResolver(t *testing.T) {
 	t.Parallel()
 	base := "\nconfig source 'own'\n\toption type 'links'\n\tlist link 'vless://u@own.example:443?security=reality#Own'\n" +
@@ -149,6 +154,17 @@ func TestDNSOfServerViaResolver(t *testing.T) {
 	require.NoError(t, err)
 	config, _ := outboundsOf(t, result)
 	require.Equal(t, "bootstrap-dns-server", config.Route.DefaultDomainResolver)
+
+	result, err = buildRules(t, base+dnsRow("doh", "1.1.1.1")+fmt.Sprintf(via, "main"), nil)
+	require.NoError(t, err)
+	config, _ = outboundsOf(t, result)
+	require.Equal(t, "bootstrap-dns-server", config.Route.DefaultDomainResolver)
+	servers, _ := dnsServersOf(t, base+dnsRow("doh", "1.1.1.1")+fmt.Sprintf(via, "main"))
+	require.Nil(t, servers["dns-server-1"]["detour"])
+	require.Equal(t, "main-out", servers["dns-server-2"]["detour"])
+
+	servers, _ = dnsServersOf(t, "\toption dns_detour_section 'main'\n"+base)
+	require.Equal(t, "main-out", servers["dns-server"]["detour"])
 
 	// without a detour the single server itself resolves, as before
 	result, err = buildRules(t, base+"\nconfig dns_server\n\toption type 'udp'\n\toption server '77.88.8.8'\n", nil)

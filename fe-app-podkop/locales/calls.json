@@ -1048,6 +1048,13 @@
     ]
   },
   {
+    "call": "Choose an enabled rule with servers and without a direct fallback",
+    "key": "Choose an enabled rule with servers and without a direct fallback",
+    "places": [
+      "../luci-app-podkop/htdocs/luci-static/resources/view/podkop/settings.js:226"
+    ]
+  },
+  {
     "call": "Choose the devices YACD is opened from",
     "key": "Choose the devices YACD is opened from",
     "places": [
@@ -4763,6 +4770,13 @@
     "key": "The rule for BitTorrent",
     "places": [
       "../luci-app-podkop/htdocs/luci-static/resources/view/podkop/settings.js:442"
+    ]
+  },
+  {
+    "call": "The rule or the source %s is deleted: choose another one",
+    "key": "The rule or the source %s is deleted: choose another one",
+    "places": [
+      "../luci-app-podkop/htdocs/luci-static/resources/view/podkop/settings.js:234"
     ]
   },
   {

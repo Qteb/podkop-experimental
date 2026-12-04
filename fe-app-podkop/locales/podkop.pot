@@ -629,6 +629,10 @@ msgstr ""
 msgid "Checks passed"
 msgstr ""
 
+#: ../luci-app-podkop/htdocs/luci-static/resources/view/podkop/settings.js:226
+msgid "Choose an enabled rule with servers and without a direct fallback"
+msgstr ""
+
 #: ../luci-app-podkop/htdocs/luci-static/resources/view/podkop/settings.js:321
 msgid "Choose the devices YACD is opened from"
 msgstr ""
@@ -2802,7 +2806,7 @@ msgstr ""
 msgid "The rule for BitTorrent"
 msgstr ""
 
-#: ../luci-app-podkop/htdocs/luci-static/resources/view/podkop/settings.js:216
+#: ../luci-app-podkop/htdocs/luci-static/resources/view/podkop/settings.js:234
 msgid "The rule or the source %s is deleted: choose another one"
 msgstr ""
 
