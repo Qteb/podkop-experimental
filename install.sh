@@ -1,7 +1,7 @@
 #!/bin/sh
 # shellcheck shell=dash
 
-# install.sh: podkop-exp from a release of podkop-net/podkop-experimental, the latest one unless
+# install.sh: podkop-exp from a release of Qteb/podkop-experimental, the latest one unless
 # --release names another.
 #   0. the router is checked, and the release is asked of GitHub (or the files of --from are taken)
 #   1. what will be done is shown, and the questions are asked before anything is changed: an
@@ -18,7 +18,7 @@
 # not answer. A failure says what was done to the router already, or that nothing was changed.
 # The options: install.sh -h.
 
-REPO=podkop-net/podkop-experimental
+REPO=Qteb/podkop-experimental
 D=/tmp/podkop-exp
 RAM_MIN_MB=80
 # the page, the translation and a margin, KB

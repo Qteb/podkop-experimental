@@ -56,17 +56,13 @@ LuCI. Бэкенд — одна программа на Go с sing-box внут�
 
 ## Установка
 
-OpenWrt 24.10 или новее, не меньше 80 МБ оперативной памяти. В консоли роутера (SSH):
+OpenWrt 24.10 или новее, не меньше 80 МБ оперативной памяти. Выполните команду на роутере по SSH.
 
 ```sh
-sh <(wget -O - https://raw.githubusercontent.com/podkop-net/podkop-experimental/main/install.sh)
+wget -O /tmp/install.sh https://raw.githubusercontent.com/Qteb/podkop-experimental/main/install.sh && sh /tmp/install.sh
 ```
 
-Если консоль не принимает эту строку, сначала скачайте установщик:
-
-```sh
-wget -O /tmp/install.sh https://raw.githubusercontent.com/podkop-net/podkop-experimental/main/install.sh && sh /tmp/install.sh
-```
+Установщик подбирает пакеты OpenWrt из [последнего выпуска этого форка](https://github.com/Qteb/podkop-experimental/releases/latest).
 
 Установщик проверяет роутер и показывает, что сделает: выпуск, версию, которая стоит сейчас, и
 установленные пакеты, рядом с которыми podkop-exp не работает (podkop и его страница,
@@ -85,7 +81,7 @@ podkop-exp переводит их в свой формат, а в прежне�
 |---|---|
 | `-y` | «да» на вопросы, для скриптов: удалить пакеты, рядом с которыми podkop-exp не работает, и ненужные пакеты sing-box, поставить более старый выпуск из `--release`. Перевод остаётся как был: стоял — останется |
 | `--ru`, `--no-ru` | поставить русский перевод страницы без вопроса или не ставить его |
-| `--release 0.8.19` | этот выпуск вместо последнего, в том числе более старый (0.8.8 или новее). Старый выпуск не отменяет перевода настроек в новый формат и не знает параметров, добавленных после него |
+| `--release 0.8.24.9` | выбрать конкретный выпуск этого форка. Старый выпуск не отменяет перевода настроек в новый формат и игнорирует параметры, добавленные после него |
 | `--from DIR` | файлы пакетов из `DIR` вместо загрузки ([ниже](#установка-без-api-github)) |
 
 Без терминала (в скрипте) ответы читаются со входа: `echo y | sh /tmp/install.sh`.
@@ -101,10 +97,11 @@ podkop-exp переводит их в свой формат, а в прежне�
 API GitHub принимает 60 запросов в час с одного адреса, а абоненты мобильного оператора часто
 выходят с одного адреса. Если установщик пишет «GitHub refused the request»:
 
-1. На компьютере скачайте со [страницы выпуска](https://github.com/podkop-net/podkop-experimental/releases):
+1. Скачайте `install.sh` и пакеты для своего роутера со [страницы выпуска](https://github.com/Qteb/podkop-experimental/releases/latest). Контрольные суммы находятся в `SHA256SUMS`.
    - `podkop-exp-<версия>-<архитектура>.ipk` (`.apk` на OpenWrt 25.12). Архитектура роутера, через
      дефисы: `. /etc/openwrt_release; echo $DISTRIB_ARCH | tr _ -`. Например,
-     `podkop-exp-v0.8.20-r1-aarch64-cortex-a53.ipk`;
+     `podkop-exp-v0.8.24.9-r1-aarch64-cortex-a53.ipk` для OpenWrt 24.10 или
+     `podkop-exp-0.8.24.9-r1-aarch64-cortex-a53.apk` для OpenWrt 25.12.
    - `luci-app-podkop-exp-<версия>-all.ipk` (`luci-app-podkop-exp-<версия>.apk`);
    - для русского языка — `luci-i18n-podkop-exp-ru-<версия>.ipk` (`.apk`).
 2. Скопируйте их на роутер. `-O` нужен потому, что SSH-сервер OpenWrt (dropbear) не умеет SFTP, а
@@ -112,13 +109,11 @@ API GitHub принимает 60 запросов в час с одного ад
 
    ```sh
    ssh root@192.168.1.1 mkdir -p /tmp/pkgs
-   scp -O podkop-exp-* luci-app-podkop-exp-* luci-i18n-podkop-exp-ru-* root@192.168.1.1:/tmp/pkgs/
+   scp -O install.sh podkop-exp-* luci-app-podkop-exp-* luci-i18n-podkop-exp-ru-* root@192.168.1.1:/tmp/pkgs/
    ```
 
-3. Добавьте `--from /tmp/pkgs` в конец команды установки. Эти файлы установщик не сверяет с
-   контрольными суммами GitHub: берите их только со страницы выпуска. Если роутер вообще не видит
-   GitHub, скопируйте туда и `install.sh` и запустите
-   `sh /tmp/pkgs/install.sh --from /tmp/pkgs`.
+3. Запустите `sh /tmp/pkgs/install.sh --from /tmp/pkgs`. При установке из локальных файлов
+   установщик доверяет скачанным пакетам. Перед установкой сверьте их с `SHA256SUMS`.
 
 ## Вернуться на podkop
 
@@ -148,7 +143,7 @@ uci commit podkop
 |---|---|
 | [Руководство](docs/GUIDE.ru.md) | первый запуск, вкладки страницы, что делать, если что-то не работает |
 | [История изменений](CHANGELOG.ru.md) | что изменилось в каждом выпуске |
-| [Выпуски](https://github.com/podkop-net/podkop-experimental/releases) | пакеты и полные описания выпусков |
+| [Выпуски](https://github.com/Qteb/podkop-experimental/releases) | пакеты и полные описания выпусков |
 | [Примеры ссылок](String-example.md) | примеры ссылок прокси (SOCKS, Shadowsocks, VLESS, Trojan, Hysteria2) |
 | [podkop-engine](https://github.com/podkop-net/podkop-engine) | сборка sing-box внутри podkop-exp |
 | [Бэкенд](src/backend/README.md) | для разработчиков (на английском): устройство бэкенда, сборка и тесты |

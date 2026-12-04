@@ -58,17 +58,13 @@ package is needed.
 
 ## Install
 
-OpenWrt 24.10 or newer, at least 80 MB of RAM. In the router's shell (SSH):
+OpenWrt 24.10 or newer, at least 80 MB of RAM. Run this in the router's shell (SSH).
 
 ```sh
-sh <(wget -O - https://raw.githubusercontent.com/podkop-net/podkop-experimental/main/install.sh)
+wget -O /tmp/install.sh https://raw.githubusercontent.com/Qteb/podkop-experimental/main/install.sh && sh /tmp/install.sh
 ```
 
-If the shell does not take that line, download the installer first:
-
-```sh
-wget -O /tmp/install.sh https://raw.githubusercontent.com/podkop-net/podkop-experimental/main/install.sh && sh /tmp/install.sh
-```
+The installer selects OpenWrt packages from the [latest release of this fork](https://github.com/Qteb/podkop-experimental/releases/latest).
 
 The installer checks the router and shows what it will do: the release, the version installed
 now, and the installed packages podkop-exp cannot work beside (podkop and its page, podkop-engine;
@@ -87,7 +83,7 @@ Options, at the end of the command:
 |---|---|
 | `-y` | yes to the questions, for scripts: remove the packages podkop-exp cannot work beside and the unused sing-box packages, install an older release named by `--release`. The translation stays as it is: kept if it was installed |
 | `--ru`, `--no-ru` | install the Russian translation of the page without the question, or leave it out |
-| `--release 0.8.19` | that release instead of the latest one, an older one too (0.8.8 or newer). An older release does not undo the conversion of the settings, and it ignores the options added after it |
+| `--release 0.8.24.9` | select a specific release of this fork. An older release does not undo the settings conversion and ignores options added after it |
 | `--from DIR` | the package files in `DIR` instead of a download ([below](#install-without-githubs-api)) |
 
 Without a terminal (in a script), the answers are read from the input: `echo y | sh /tmp/install.sh`.
@@ -103,10 +99,11 @@ The installer says so when GitHub's address comes from podkop's FakeIP range.
 GitHub's API allows 60 requests an hour from one address, and the subscribers of a mobile operator
 often share one. When the installer says "GitHub refused the request":
 
-1. On a computer, download from the [release page](https://github.com/podkop-net/podkop-experimental/releases):
+1. Download `install.sh` and the packages for your router from the [release page](https://github.com/Qteb/podkop-experimental/releases/latest). The release also includes `SHA256SUMS`.
    - `podkop-exp-<version>-<architecture>.ipk` (`.apk` on OpenWrt 25.12). The architecture of the
      router, with dashes: `. /etc/openwrt_release; echo $DISTRIB_ARCH | tr _ -`. For example
-     `podkop-exp-v0.8.20-r1-aarch64-cortex-a53.ipk`;
+     `podkop-exp-v0.8.24.9-r1-aarch64-cortex-a53.ipk` for OpenWrt 24.10 or
+     `podkop-exp-0.8.24.9-r1-aarch64-cortex-a53.apk` for OpenWrt 25.12.
    - `luci-app-podkop-exp-<version>-all.ipk` (`luci-app-podkop-exp-<version>.apk`);
    - for Russian, `luci-i18n-podkop-exp-ru-<version>.ipk` (`.apk`).
 2. Copy them to the router. `-O`: the SSH server of OpenWrt (dropbear) has no SFTP, which `scp`
@@ -114,13 +111,11 @@ often share one. When the installer says "GitHub refused the request":
 
    ```sh
    ssh root@192.168.1.1 mkdir -p /tmp/pkgs
-   scp -O podkop-exp-* luci-app-podkop-exp-* luci-i18n-podkop-exp-ru-* root@192.168.1.1:/tmp/pkgs/
+   scp -O install.sh podkop-exp-* luci-app-podkop-exp-* luci-i18n-podkop-exp-ru-* root@192.168.1.1:/tmp/pkgs/
    ```
 
-3. Add `--from /tmp/pkgs` at the end of the install command. The installer does not check these
-   files against GitHub's digests: take them from the release page only. If the router cannot
-   reach GitHub at all, copy `install.sh` there as well and run
-   `sh /tmp/pkgs/install.sh --from /tmp/pkgs`.
+3. Run `sh /tmp/pkgs/install.sh --from /tmp/pkgs`. For offline installation, the installer trusts
+   the local files. Use the checksums in `SHA256SUMS` to verify the downloads first.
 
 ## Back to podkop
 
@@ -150,7 +145,7 @@ Then install podkop as its README says.
 |---|---|
 | [User guide](docs/GUIDE.md) | first start, the tabs of the page, what to do when something does not work |
 | [Changelog](CHANGELOG.md) | what changed in each release |
-| [Releases](https://github.com/podkop-net/podkop-experimental/releases) | packages and the full release notes |
+| [Releases](https://github.com/Qteb/podkop-experimental/releases) | packages and the full release notes |
 | [Link examples](String-example.md) | examples of proxy links (SOCKS, Shadowsocks, VLESS, Trojan, Hysteria2) |
 | [podkop-engine](https://github.com/podkop-net/podkop-engine) | the sing-box build inside podkop-exp |
 | [Backend](src/backend/README.md) | for developers: how the backend is built and tested |

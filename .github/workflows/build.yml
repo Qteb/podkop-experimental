@@ -4,7 +4,7 @@ run-name: ${{ github.event_name == 'push' && format('Release {0}', github.ref_na
 on:
   push:
     tags:
-      - '*'
+      - 'v[0-9]*'
   # a test build of the branch, without a release
   workflow_dispatch:
     inputs:
@@ -16,7 +16,7 @@ on:
         default: ""
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   preparation:
@@ -32,7 +32,13 @@ jobs:
         env:
           TEST_VERSION: ${{ inputs.version }}
         run: |
-          if [ -n "$TEST_VERSION" ]; then
+          if [ "${GITHUB_EVENT_NAME}" = push ]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+            if ! [[ "$VERSION" =~ ^[0-9]+(\.[0-9]+)+$ ]]; then
+              echo "::error::Use a numeric release tag such as v0.8.24.9"
+              exit 1
+            fi
+          elif [ -n "$TEST_VERSION" ]; then
             if ! [[ "$TEST_VERSION" =~ ^[0-9]+(\.[0-9]+)+$ ]]; then
               echo "::error::Use a numeric package version such as 0.8.24.2"
               exit 1
@@ -224,8 +230,12 @@ jobs:
   release:
     name: Create Release
     runs-on: ubuntu-latest
-    needs: [build, podkop]
+    needs: [preparation, matrix, build, podkop]
     if: startsWith(github.ref, 'refs/tags/')
+    permissions:
+      contents: write
+    concurrency:
+      group: publish-openwrt-release
     steps:
       - uses: actions/checkout@v5.0.0
       - name: Create release dir
@@ -253,11 +263,34 @@ jobs:
           merge-multiple: true
           path: ./filtered-bin/release
 
-      - name: Release
-        uses: softprops/action-gh-release@v2.4.0
-        with:
-          files: ./filtered-bin/release/*.*
-          draft: false
-          prerelease: false
-          name: ${{ github.ref_name }}
-          tag_name: ${{ github.ref_name }}
+      - name: Verify the full package set
+        env:
+          MATRIX: ${{ needs.matrix.outputs.matrix }}
+          VERSION: ${{ needs.preparation.outputs.version }}
+        run: |
+          printf '%s\n' "$MATRIX" > "$RUNNER_TEMP/package-matrix.json"
+          python3 sdk/check-release.py filtered-bin/release "$VERSION" "$RUNNER_TEMP/package-matrix.json"
+          cp install.sh filtered-bin/release/
+          cd filtered-bin/release
+          sha256sum ./*.apk ./*.ipk ./install.sh > SHA256SUMS
+
+      - name: Publish the verified release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        working-directory: filtered-bin/release
+        run: |
+          tag="$GITHUB_REF_NAME"
+          release_state=$(gh release view "$tag" --json isDraft --jq '.isDraft' 2>/dev/null || true)
+          if [ -z "$release_state" ]; then
+            gh release create "$tag" --verify-tag --draft --title "$tag" --notes-from-tag
+            release_state=true
+          fi
+          if [ "$release_state" = true ]; then
+            gh release upload "$tag" ./*.apk ./*.ipk ./install.sh ./SHA256SUMS --clobber
+          fi
+          gh release view "$tag" --json assets --jq '.assets[].name' | LC_ALL=C sort > "$RUNNER_TEMP/uploaded-assets"
+          printf '%s\n' *.apk *.ipk install.sh SHA256SUMS | LC_ALL=C sort | diff -u - "$RUNNER_TEMP/uploaded-assets"
+          if [ "$release_state" = true ]; then
+            gh release edit "$tag" --draft=false --latest
+          fi
