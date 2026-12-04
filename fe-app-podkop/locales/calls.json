@@ -5753,5 +5753,19 @@
     "places": [
       "src/podkop/tabs/dashboard/partials/renderSections.ts:48"
     ]
+  },
+  {
+    "call": "Exclude from automatic server choice",
+    "key": "Exclude from automatic server choice",
+    "places": [
+      "../luci-app-podkop/htdocs/luci-static/resources/view/podkop/rules.js:1463"
+    ]
+  },
+  {
+    "call": "Match names as in the server filters. Matching servers remain available for manual selection. If no automatic server or fallback remains, automatic connections are refused.",
+    "key": "Match names as in the server filters. Matching servers remain available for manual selection. If no automatic server or fallback remains, automatic connections are refused.",
+    "places": [
+      "../luci-app-podkop/htdocs/luci-static/resources/view/podkop/rules.js:1465"
+    ]
   }
 ]

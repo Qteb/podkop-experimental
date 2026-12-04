@@ -430,6 +430,34 @@ func row(role string, source string, more ...string) string {
 	return text
 }
 
+func TestAutomaticServerExclusions(t *testing.T) {
+	t.Parallel()
+	sources := "\nconfig source 'primary'\n\toption type 'subscription'\n\toption url 'https://primary.example/sub'\n" +
+		"\nconfig source 'backup'\n\toption type 'subscription'\n\toption url 'https://backup.example/sub'\n"
+	servers := map[string][]SubscriptionServer{
+		"primary": subscriptionList("Good primary", "Bad primary"),
+		"backup":  subscriptionList("Good backup", "Bad backup"),
+	}
+	rule := ruleText("main", row("server", "primary"), row("fallback", "backup"))
+	excluded := strings.Replace(rule, "\nconfig member", "\n\tlist auto_exclude 'bAd'\n\nconfig member", 1)
+
+	result, err := buildRules(t, sources+excluded, servers)
+	require.NoError(t, err)
+	_, outbounds := outboundsOf(t, result)
+	require.Equal(t, []string{"primary: Good primary"}, outbounds["main-urltest-out"].Outbounds)
+	require.Equal(t, []string{"backup: Good backup"}, outbounds["main-urltest-out"].Fallbacks)
+	require.Equal(t, []string{"main-urltest-out", "primary: Good primary", "primary: Bad primary", "backup: Good backup", "backup: Bad backup"}, outbounds["main-out"].Outbounds)
+	require.Equal(t, "main-urltest-out", outbounds["main-out"].Default)
+
+	allExcluded := strings.Replace(excluded, "\tlist auto_exclude 'bAd'\n", "\tlist auto_exclude 'bAd'\n\tlist auto_exclude 'Good'\n", 1)
+	result, err = buildRules(t, sources+allExcluded, servers)
+	require.NoError(t, err)
+	_, outbounds = outboundsOf(t, result)
+	require.Empty(t, outbounds["main-urltest-out"].Outbounds)
+	require.Equal(t, []string{tagBlockOutbound}, outbounds["main-urltest-out"].Fallbacks)
+	require.Equal(t, []string{"main-urltest-out", "primary: Good primary", "primary: Bad primary", "backup: Good backup", "backup: Bad backup"}, outbounds["main-out"].Outbounds)
+}
+
 type exitOutbound struct {
 	Type           string   `json:"type"`
 	Tag            string   `json:"tag"`

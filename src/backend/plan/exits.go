@@ -95,21 +95,26 @@ func (b *builder) buildExit(section *model.Section) error {
 		}
 	}
 	tags := RuleTags{Name: b.names.Rule(section.Name), Selector: b.ruleOutbound(section.Name)}
-	tiers, groups, err := b.fallbackTiers(section, members, &tags)
+	automatic := slices.DeleteFunc(slices.Clone(members), section.ExcludedFromAuto)
+	tiers, groups, manualFallbacks, err := b.fallbackTiers(section, members, &tags)
 	if err != nil {
 		return err
 	}
 	var choices []string
 	switch {
-	case len(members) == 0 && len(tiers) == 0:
+	case len(members) == 0 && len(tiers) == 0 && len(manualFallbacks) == 0:
 		b.warn("rule ", b.names.RuleText(section.Name), ": its sources name no server now: its connections are refused")
 		choices = []string{tagBlockOutbound}
 		b.refused[section.Name] = true
-	case len(members) == 1 && len(tiers) == 0 && !changing:
+	case len(members) == 1 && len(automatic) == 1 && len(tiers) == 0 && len(manualFallbacks) == 0 && !changing:
 		choices = members
 	default:
+		if len(automatic) == 0 && len(tiers) == 0 {
+			b.warn("rule ", b.names.RuleText(section.Name), ": every server is excluded from automatic selection: automatic connections are refused")
+			tiers = []string{tagBlockOutbound}
+		}
 		test := b.claim(ruleTag(tags.Name, "urltest"), "rule\x00"+section.Name+"\x00urltest")
-		b.setChoice(b.addURLTest(test, members, tiers), section, section.Choice)
+		b.setChoice(b.addURLTest(test, automatic, tiers), section, section.Choice)
 		tags.Test = test
 		b.tags.Outbounds[test] = TagOf{Rule: section.Name}
 		choices = append([]string{test}, members...)
@@ -126,6 +131,11 @@ func (b *builder) buildExit(section *model.Section) error {
 				}
 			}
 		}
+		for _, server := range manualFallbacks {
+			if !slices.Contains(choices, server) {
+				choices = append(choices, server)
+			}
+		}
 	}
 	b.outbounds = append(b.outbounds, newObject("type", "selector", "tag", tags.Selector, "outbounds", stringsToAny(choices), "default", choices[0]))
 	b.swappable[tags.Selector] = true
@@ -135,7 +145,8 @@ func (b *builder) buildExit(section *model.Section) error {
 }
 
 // fallbackTiers makes the fallbacks of a rule whose servers are members: the tiers of its URL test,
-// and the servers of each tier that is a URL test of its own, by its tag.
+// the servers of each tier that is a URL test of its own by its tag, and the fallback
+// servers left for manual selection only.
 //
 // By default each row is a tier, in the order of the rows. With another fallback choice the servers
 // of all the rows are one tier, a URL test of that choice, and direct and block come after it,
@@ -143,7 +154,7 @@ func (b *builder) buildExit(section *model.Section) error {
 // block refuses, so that a choice among them and servers would be no choice. The loss of the servers
 // of a tier is probed only while the rule goes through it (the engine: a group not in use probes
 // nothing).
-func (b *builder) fallbackTiers(section *model.Section, members []string, rule *RuleTags) (tiers []string, groups map[string][]string, err error) {
+func (b *builder) fallbackTiers(section *model.Section, members []string, rule *RuleTags) (tiers []string, groups map[string][]string, manual []string, err error) {
 	groups = make(map[string][]string)
 	// a fallback that is a server of the rule or a fallback before it is there once: sing-box
 	// refuses a URL test that lists an outbound twice
@@ -185,8 +196,15 @@ func (b *builder) fallbackTiers(section *model.Section, members []string, rule *
 		}
 		servers, err := b.rowServers(section, row)
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
+		servers = slices.DeleteFunc(servers, func(tag string) bool {
+			if !section.ExcludedFromAuto(tag) {
+				return false
+			}
+			manual = append(manual, tag)
+			return true
+		})
 		switch {
 		case pooled:
 			for _, tag := range servers {
@@ -209,7 +227,7 @@ func (b *builder) fallbackTiers(section *model.Section, members []string, rule *
 	for _, tag := range last {
 		addTier(tag)
 	}
-	return tiers, groups, nil
+	return tiers, groups, manual, nil
 }
 
 // poolKind is the kind of the tag of the URL test of the servers of all the fallbacks of a rule.

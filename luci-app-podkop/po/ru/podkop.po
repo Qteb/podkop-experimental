@@ -2404,3 +2404,9 @@ msgstr "Вашей учётной записи можно смотреть эт�
 
 msgid "Your test just now. For a rule of several servers, a round of its server check, as the group makes them: each server with the URL of the round, the next one when it does not answer; the number is the median the group chooses by, with this round. A server tested alone (a rule of one server, or a group busy with its own round): one request with the first server check URL that answered."
 msgstr "Ваша проверка только что. Для правила с несколькими серверами — раунд его проверки серверов, как их проводит группа: каждый сервер проверяется ссылкой раунда, а если она не ответила — следующей; число — медиана, по которой выбирает группа, с учётом этого раунда. Сервер, проверенный отдельно (правило с одним сервером или группа, занятая своим раундом), — один запрос по первой ответившей ссылке проверки серверов."
+
+msgid "Exclude from automatic server choice"
+msgstr "Исключить из автовыбора"
+
+msgid "Match names as in the server filters. Matching servers remain available for manual selection. If no automatic server or fallback remains, automatic connections are refused."
+msgstr "Имена сопоставляются так же, как в фильтрах серверов. Совпавшие серверы доступны для ручного выбора. Если серверов и запасных маршрутов для автовыбора не осталось, автоматические соединения отклоняются."

@@ -98,6 +98,9 @@ wins; drag ☰ to change the order. A rule has four tabs:
   last, wherever its row is.
 - **Extra**: the server choice and the rule's mixed proxy (SOCKS5 and HTTP on a port of the
   router, see [Mixed proxy](#mixed-proxy)).
+  **Exclude from automatic server choice** applies the server name filters to primary and
+  fallback candidates. Matching servers remain available for manual selection. An automatic
+  choice with no remaining candidate or fallback refuses connections.
 
 Server choice:
 

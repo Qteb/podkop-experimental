@@ -374,6 +374,8 @@ type Section struct {
 	Choice        string
 	LossInterval  string
 	LossThreshold string
+	// AutoExclude matches displayed server names to leave available for manual choice only.
+	AutoExclude []string
 	// FallbackChoice is how the rule chooses among its fallbacks while none of its servers
 	// answers: order (each row in its turn), or fastest, loss or balance, as Choice, over the
 	// servers of all the rows; direct and block are then the last. LossInterval and
@@ -464,6 +466,7 @@ func Load(parsed *uci.Package) (*Config, error) {
 			MixedProxyPassword:      section.Get("mixed_proxy_password"),
 			ResolveRealIPForRouting: section.Bool("resolve_real_ip_for_routing", false),
 			Choice:                  get(section, "server_choice", ChoiceFastest),
+			AutoExclude:             words(section, "auto_exclude"),
 			FallbackChoice:          get(section, "fallback_choice", ChoiceOrder),
 			LossInterval:            section.Get("loss_check_interval"),
 			LossThreshold:           section.Get("loss_threshold"),
@@ -545,6 +548,13 @@ func Load(parsed *uci.Package) (*Config, error) {
 		config.Cures = append(config.Cures, cure)
 	}
 	return config, nil
+}
+
+// ExcludedFromAuto tells whether the outbound tag matches an automatic-selection exclusion.
+func (s *Section) ExcludedFromAuto(tag string) bool {
+	return slices.ContainsFunc(s.AutoExclude, func(pattern string) bool {
+		return NameHas(tag, pattern)
+	})
 }
 
 // words returns the items of a list option without the empty ones and the spaces around

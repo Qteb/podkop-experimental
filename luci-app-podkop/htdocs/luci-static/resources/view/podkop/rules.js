@@ -1458,6 +1458,18 @@ function createRulesContent(
 
   o = section.taboption(
     "extra",
+    form.DynamicList,
+    "auto_exclude",
+    _("Exclude from automatic server choice"),
+    _(
+      "Match names as in the server filters. Matching servers remain available for manual selection. If no automatic server or fallback remains, automatic connections are refused.",
+    ),
+  );
+  o.modalonly = true;
+  o.rmempty = true;
+
+  o = section.taboption(
+    "extra",
     form.Value,
     "loss_check_interval",
     _("Loss check interval, minutes"),
