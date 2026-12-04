@@ -954,6 +954,9 @@ func (b *builder) buildDNSServers() error {
 		}
 		server, err := upstreamServer(upstream, tag, detour)
 		if err != nil {
+			if len(upstreams) == 1 {
+				return err
+			}
 			return E.Cause(err, "DNS server ", index+1)
 		}
 		b.dnsServers = append(b.dnsServers, server)
