@@ -873,7 +873,23 @@ func (b *builder) dnsDetour(via string) (string, error) {
 
 // checkDNSDetours checks the resolved outbound graph, including automatic fallbacks.
 func (b *builder) checkDNSDetours() error {
-	if len(b.dnsDetours) == 0 {
+	tags := slices.Clone(b.dnsDetours)
+	if b.config.Settings.DNSRouting != "" {
+		// A proxy rule also resolves the names of its lists. Its own direct
+		// fallback would resolve them outside the VPN even in split mode.
+		for _, section := range b.config.Sections {
+			if route, found := b.tags.Rules[section.Name]; found &&
+				(section.UserDomainListType != "disabled" || len(section.CommunityLists) != 0 ||
+					len(section.LocalDomainLists) != 0 || len(section.RemoteDomainLists) != 0) {
+				if section.ResolveRealIPForRouting &&
+					(b.config.Settings.DNSRouting == model.DNSRoutingSplit || b.config.Settings.DNSDirectFallback) {
+					return E.New("rule ", b.names.RuleText(section.Name), " resolves real IPs with the primary DNS; disable that option or use DNS through VPN without direct fallback")
+				}
+				tags = append(tags, route.Selector)
+			}
+		}
+	}
+	if len(tags) == 0 {
 		return nil
 	}
 	outbounds := make(map[string]*object, len(b.outbounds))
@@ -882,7 +898,7 @@ func (b *builder) checkDNSDetours() error {
 		tag, _ := outbound.get("tag")
 		outbounds[tag.(string)] = outbound
 	}
-	for _, tag := range b.dnsDetours {
+	for _, tag := range tags {
 		if err := checkDNSOutbound(tag, outbounds); err != nil {
 			return E.Cause(err, "DNS detour ", strconv.Quote(tag))
 		}
@@ -931,6 +947,9 @@ func checkDNSOutbound(tag string, outbounds map[string]*object) error {
 // or the fastest first. A row given twice is used once.
 func (b *builder) buildDNSServers() error {
 	settings := &b.config.Settings
+	if settings.DNSRule != "" && b.config.Section(settings.DNSRule) == nil {
+		return E.New("DNS rule ", strconv.Quote(settings.DNSRule), " does not exist")
+	}
 	if settings.EmptyDNSRows > 0 {
 		b.warnOnce(settings.EmptyDNSRows, " row(s) of the DNS server list have neither a type nor an address (added on the page and never filled in): left out")
 	}

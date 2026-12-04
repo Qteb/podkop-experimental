@@ -232,6 +232,10 @@ type Settings struct {
 	DNSServer string // host[:port][/path]
 	// DNSUpstreams are the DNS servers in their order, DNSMode how they are asked
 	DNSUpstreams []DNSUpstream
+	// DNSRouting is empty for the legacy per-server settings.
+	DNSRouting        string
+	DNSRule           string
+	DNSDirectFallback bool
 	// EmptyDNSRows counts the rows of the list with neither a type nor an address, left out of
 	// DNSUpstreams: the Add of LuCI stages a new row before its fields are filled, and pending
 	// changes applied later (from another page) write it as it is
@@ -511,6 +515,9 @@ func Load(parsed *uci.Package) (*Config, error) {
 	if len(config.Settings.DNSUpstreams) == 0 {
 		config.Settings.DNSUpstreams = []DNSUpstream{{Type: config.Settings.DNSType, Server: config.Settings.DNSServer, Via: strings.TrimSpace(settings.Get("dns_detour_section"))}}
 	}
+	if err := config.Settings.applyDNSRouting(settings); err != nil {
+		return nil, err
+	}
 	for _, member := range parsed.SectionsOfType("member") {
 		rule := config.Section(member.Get("section"))
 		if rule == nil {
@@ -688,7 +695,7 @@ func (c *Config) Routes() bool {
 			return true
 		}
 	}
-	return slices.ContainsFunc(c.Settings.DNSUpstreams, func(server DNSUpstream) bool {
+	return c.Settings.DNSRouting != "" || slices.ContainsFunc(c.Settings.DNSUpstreams, func(server DNSUpstream) bool {
 		return server.Via != ""
 	})
 }

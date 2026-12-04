@@ -2410,3 +2410,69 @@ msgstr "Исключить из автовыбора"
 
 msgid "Match names as in the server filters. Matching servers remain available for manual selection. If no automatic server or fallback remains, automatic connections are refused."
 msgstr "Имена сопоставляются так же, как в фильтрах серверов. Совпавшие серверы доступны для ручного выбора. Если серверов и запасных маршрутов для автовыбора не осталось, автоматические соединения отклоняются."
+
+msgid "%s (unavailable)"
+msgstr "%s (недоступно)"
+
+msgid "Advanced DNS settings"
+msgstr "Расширенные настройки DNS"
+
+msgid "Allow direct DNS"
+msgstr "Разрешить прямой DNS"
+
+msgid "Choose a VPN rule"
+msgstr "Выберите VPN-правило"
+
+msgid "Cloudflare (DoH)"
+msgstr "Cloudflare (DoH)"
+
+msgid "Custom server"
+msgstr "Свой сервер"
+
+msgid "DNS for other sites"
+msgstr "DNS для остальных сайтов"
+
+msgid "DNS mode"
+msgstr "Режим DNS"
+
+msgid "DNS service"
+msgstr "DNS-сервис"
+
+msgid "Direct DNS is used only when explicitly allowed. Sites in VPN rules still need their exits."
+msgstr "Прямой DNS используется только с явного разрешения. Сайтам из VPN-правил по-прежнему нужны их выходы."
+
+msgid "Do not send DNS directly"
+msgstr "Не отправлять DNS напрямую"
+
+msgid "External DNS queries use the VPN even for sites opened directly."
+msgstr "Внешние DNS-запросы идут через VPN, даже если сам сайт открывается напрямую."
+
+msgid "Google (DoH)"
+msgstr "Google (DoH)"
+
+msgid "If DNS through VPN is unavailable"
+msgstr "Если DNS через VPN недоступен"
+
+msgid "Provider DNS is available only in the split mode"
+msgstr "DNS провайдера доступен только в раздельном режиме"
+
+msgid "Quad9 (DoH)"
+msgstr "Quad9 (DoH)"
+
+msgid "Sites in VPN rules use their exits. Other sites use the selected DNS directly."
+msgstr "Сайты из VPN-правил разрешаются на своих выходах. Остальные используют выбранный DNS напрямую."
+
+msgid "The existing DNS list is active. Choose a mode to replace its routing."
+msgstr "Действует текущий список DNS-серверов. Выберите режим, чтобы заменить его маршрутизацию."
+
+msgid "Through VPN for all sites"
+msgstr "Через VPN для всех сайтов"
+
+msgid "Through VPN only for sites in rules"
+msgstr "Через VPN только для сайтов из правил"
+
+msgid "Uses the active exit and VPN fallbacks of the selected rule."
+msgstr "Использует текущий выход и VPN-резервы выбранного правила."
+
+msgid "VPN rule"
+msgstr "VPN-правило"

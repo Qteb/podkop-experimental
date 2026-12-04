@@ -5767,5 +5767,159 @@
     "places": [
       "../luci-app-podkop/htdocs/luci-static/resources/view/podkop/rules.js:1465"
     ]
+  },
+  {
+    "call": "%s (unavailable)",
+    "key": "%s (unavailable)",
+    "places": [
+      "../luci-app-podkop/htdocs/luci-static/resources/view/podkop/settings.js:161"
+    ]
+  },
+  {
+    "call": "Advanced DNS settings",
+    "key": "Advanced DNS settings",
+    "places": [
+      "../luci-app-podkop/htdocs/luci-static/resources/view/podkop/settings.js:419"
+    ]
+  },
+  {
+    "call": "Allow direct DNS",
+    "key": "Allow direct DNS",
+    "places": [
+      "../luci-app-podkop/htdocs/luci-static/resources/view/podkop/settings.js:199"
+    ]
+  },
+  {
+    "call": "Choose a VPN rule",
+    "key": "Choose a VPN rule",
+    "places": [
+      "../luci-app-podkop/htdocs/luci-static/resources/view/podkop/settings.js:163"
+    ]
+  },
+  {
+    "call": "Cloudflare (DoH)",
+    "key": "Cloudflare (DoH)",
+    "places": [
+      "../luci-app-podkop/htdocs/luci-static/resources/view/podkop/settings.js:176"
+    ]
+  },
+  {
+    "call": "Custom server",
+    "key": "Custom server",
+    "places": [
+      "../luci-app-podkop/htdocs/luci-static/resources/view/podkop/settings.js:179"
+    ]
+  },
+  {
+    "call": "DNS for other sites",
+    "key": "DNS for other sites",
+    "places": [
+      "../luci-app-podkop/htdocs/luci-static/resources/view/podkop/settings.js:190"
+    ]
+  },
+  {
+    "call": "DNS mode",
+    "key": "DNS mode",
+    "places": [
+      "../luci-app-podkop/htdocs/luci-static/resources/view/podkop/settings.js:105"
+    ]
+  },
+  {
+    "call": "DNS service",
+    "key": "DNS service",
+    "places": [
+      "../luci-app-podkop/htdocs/luci-static/resources/view/podkop/settings.js:189"
+    ]
+  },
+  {
+    "call": "Direct DNS is used only when explicitly allowed. Sites in VPN rules still need their exits.",
+    "key": "Direct DNS is used only when explicitly allowed. Sites in VPN rules still need their exits.",
+    "places": [
+      "../luci-app-podkop/htdocs/luci-static/resources/view/podkop/settings.js:196"
+    ]
+  },
+  {
+    "call": "Do not send DNS directly",
+    "key": "Do not send DNS directly",
+    "places": [
+      "../luci-app-podkop/htdocs/luci-static/resources/view/podkop/settings.js:198"
+    ]
+  },
+  {
+    "call": "External DNS queries use the VPN even for sites opened directly.",
+    "key": "External DNS queries use the VPN even for sites opened directly.",
+    "places": [
+      "../luci-app-podkop/htdocs/luci-static/resources/view/podkop/settings.js:120"
+    ]
+  },
+  {
+    "call": "Google (DoH)",
+    "key": "Google (DoH)",
+    "places": [
+      "../luci-app-podkop/htdocs/luci-static/resources/view/podkop/settings.js:177"
+    ]
+  },
+  {
+    "call": "If DNS through VPN is unavailable",
+    "key": "If DNS through VPN is unavailable",
+    "places": [
+      "../luci-app-podkop/htdocs/luci-static/resources/view/podkop/settings.js:195"
+    ]
+  },
+  {
+    "call": "Provider DNS is available only in the split mode",
+    "key": "Provider DNS is available only in the split mode",
+    "places": [
+      "../luci-app-podkop/htdocs/luci-static/resources/view/podkop/settings.js:315"
+    ]
+  },
+  {
+    "call": "Quad9 (DoH)",
+    "key": "Quad9 (DoH)",
+    "places": [
+      "../luci-app-podkop/htdocs/luci-static/resources/view/podkop/settings.js:178"
+    ]
+  },
+  {
+    "call": "Sites in VPN rules use their exits. Other sites use the selected DNS directly.",
+    "key": "Sites in VPN rules use their exits. Other sites use the selected DNS directly.",
+    "places": [
+      "../luci-app-podkop/htdocs/luci-static/resources/view/podkop/settings.js:122"
+    ]
+  },
+  {
+    "call": "The existing DNS list is active. Choose a mode to replace its routing.",
+    "key": "The existing DNS list is active. Choose a mode to replace its routing.",
+    "places": [
+      "../luci-app-podkop/htdocs/luci-static/resources/view/podkop/settings.js:123"
+    ]
+  },
+  {
+    "call": "Through VPN for all sites",
+    "key": "Through VPN for all sites",
+    "places": [
+      "../luci-app-podkop/htdocs/luci-static/resources/view/podkop/settings.js:108"
+    ]
+  },
+  {
+    "call": "Through VPN only for sites in rules",
+    "key": "Through VPN only for sites in rules",
+    "places": [
+      "../luci-app-podkop/htdocs/luci-static/resources/view/podkop/settings.js:109"
+    ]
+  },
+  {
+    "call": "Uses the active exit and VPN fallbacks of the selected rule.",
+    "key": "Uses the active exit and VPN fallbacks of the selected rule.",
+    "places": [
+      "../luci-app-podkop/htdocs/luci-static/resources/view/podkop/settings.js:134"
+    ]
+  },
+  {
+    "call": "VPN rule",
+    "key": "VPN rule",
+    "places": [
+      "../luci-app-podkop/htdocs/luci-static/resources/view/podkop/settings.js:133"
+    ]
   }
 ]

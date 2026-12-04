@@ -172,3 +172,63 @@ func TestDNSOfServerViaResolver(t *testing.T) {
 	config, _ = outboundsOf(t, result)
 	require.Equal(t, "dns-server", config.Route.DefaultDomainResolver)
 }
+
+func TestDNSRoutingPresets(t *testing.T) {
+	t.Parallel()
+	base := "\nconfig source 'own'\n\toption type 'links'\n\tlist link 'vless://u@own.example:443?security=reality#Own'\n" +
+		ruleText("main", row("server", "own"))
+	all := "\toption dns_routing 'vpn'\n\toption dns_rule 'main'\n\toption dns_resolver 'cloudflare'\n"
+	servers, tags := dnsServersOf(t, all+dnsRow("provider", "")+base)
+	require.Equal(t, []string{tagBootstrapDNSServer, tagDNSServer, tagFakeIPServer}, tags)
+	require.Equal(t, "1.0.0.1", servers[tagDNSServer]["server"])
+	require.Equal(t, "/dns-query", servers[tagDNSServer]["path"])
+	require.Equal(t, "main-out", servers[tagDNSServer]["detour"])
+
+	split := "\toption dns_routing 'split'\n\toption dns_split_resolver 'provider'\n"
+	servers, _ = dnsServersOf(t, split+base)
+	require.Equal(t, map[string]any{"type": "provider", "tag": tagDNSServer}, servers[tagDNSServer])
+	split = "\toption dns_routing 'split'\n\toption dns_split_resolver 'google'\n"
+	result, err := buildRules(t, split+base, nil)
+	require.NoError(t, err)
+	config, _ := outboundsOf(t, result)
+	require.Contains(t, string(result.Config), `"main-user-domains-ruleset"`)
+	require.Equal(t, tagDNSServer, config.Route.DefaultDomainResolver)
+	servers, _ = dnsServersOf(t, split+base)
+	require.Equal(t, "dns.google", servers[tagDNSServer]["server"])
+	require.Nil(t, servers[tagDNSServer]["detour"])
+
+	optional := "\toption dns_direct_fallback '1'\n\toption dns_mode 'fastest'\n"
+	servers, _ = dnsServersOf(t, all+optional+base)
+	require.Equal(t, "order", servers[tagDNSServer]["strategy"])
+	require.Equal(t, []any{"dns-server-1", "dns-server-2"}, servers[tagDNSServer]["servers"])
+	require.Equal(t, "main-out", servers["dns-server-1"]["detour"])
+	require.Nil(t, servers["dns-server-2"]["detour"])
+}
+
+func TestDNSRoutingCustomAndUnsafeRules(t *testing.T) {
+	t.Parallel()
+	base := "\nconfig source 'own'\n\toption type 'links'\n\tlist link 'vless://u@own.example:443?security=reality#Own'\n"
+	vpn := "\toption dns_routing 'vpn'\n\toption dns_rule 'main'\n\toption dns_resolver 'custom'\n"
+	split := "\toption dns_routing 'split'\n\toption dns_split_resolver 'custom'\n"
+	main := ruleText("main", row("server", "own"))
+	rows := dnsRow("doh", "1.0.0.1") + "\toption via 'old'\n" + dnsRow("dot", "1.1.1.1")
+	servers, _ := dnsServersOf(t, vpn+base+main+rows)
+	require.Equal(t, "main-out", servers["dns-server-1"]["detour"])
+	require.Equal(t, "main-out", servers["dns-server-2"]["detour"])
+	servers, _ = dnsServersOf(t, split+base+main+rows)
+	require.Nil(t, servers["dns-server-1"]["detour"])
+	require.Nil(t, servers["dns-server-2"]["detour"])
+
+	unsafe := ruleText("main", row("server", "own"), row("fallback", "direct"))
+	for _, mode := range []string{vpn, split} {
+		_, err := buildRules(t, mode+base+unsafe+rows, nil)
+		require.ErrorContains(t, err, "the route can go directly")
+	}
+	_, err := buildRules(t, vpn+base+rows, nil)
+	require.ErrorContains(t, err, "DNS rule")
+	_, err = buildRules(t, vpn+base+main+dnsRow("provider", ""), nil)
+	require.ErrorContains(t, err, "the provider's DNS cannot use the VPN")
+	realIPs := strings.Replace(main, "config section 'main'\n", "config section 'main'\n\toption resolve_real_ip_for_routing '1'\n", 1)
+	_, err = buildRules(t, split+base+realIPs+rows, nil)
+	require.ErrorContains(t, err, "resolves real IPs with the primary DNS")
+}

@@ -200,6 +200,9 @@ The tab is one list; here its fields are grouped by topic.
 
 | Fields | What they set |
 |---|---|
+| DNS mode | **Through VPN for all sites** routes external DNS through the chosen VPN rule. **Through VPN only for sites in rules** uses direct DNS for other sites. The rules still determine how sites are opened. |
+| DNS service | Cloudflare, Google, or Quad9 over DoH, or custom servers. Split mode can also use the provider's DNS. |
+| If DNS through VPN is unavailable | The default keeps queries on the VPN. The explicit direct fallback can send queries for sites outside VPN rules directly to the same resolver. |
 | DNS servers | rows of DoH, DoT, UDP or **The provider's DNS**, asked **in their order** or **the fastest first** (an IPv6 server as `[2001:4860:4860::8888]:853`); the bootstrap DNS; the TTL podkop gives in its answers |
 | Through | sends an individual DNS server through an enabled rule or source (`option via 'main'` in a `config dns_server` row). A missing or unsuitable route rejects the configuration. The selected rule must have no direct fallback. |
 | Addresses in DNS answers | for names outside the lists: **Prefer IPv4** (an IPv6 address only for a name without IPv4), **IPv4 only**, or **IPv4 and IPv6**. See [IPv6](#ipv6) |
@@ -212,7 +215,7 @@ The tab is one list; here its fields are grouped by topic.
 | YACD | the YACD dashboard: on or off, the interfaces it opens from, its key |
 | Other | Disable QUIC, the update interval of the lists, Dont Touch My DHCP!, the cache file, the log level, Exclude NTP, IPs excluded from routing |
 
-To keep client DNS on the selected routes, set **Through** on every DNS row and remove any provider DNS row. The bootstrap DNS still resolves the names needed to establish the connection. For proxy endpoints given by hostname, use a bootstrap server reachable before the proxy is up.
+Choosing a DNS mode applies its route to the whole custom DNS list. A legacy list with mixed routes keeps its per-row routing until a mode is chosen. The bootstrap DNS still resolves the names needed to establish the connection. For proxy endpoints given by hostname, use a bootstrap server reachable before the proxy is up.
 
 ## BitTorrent
 

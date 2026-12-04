@@ -45,10 +45,168 @@ function keepUndrawn(column) {
   };
 }
 
+const DNS_PRESETS = {
+  cloudflare: ["1.0.0.1/dns-query", "Cloudflare (DoH)"],
+  google: ["dns.google/dns-query", "Google (DoH)"],
+  quad9: ["dns.quad9.net/dns-query", "Quad9 (DoH)"],
+};
+
+function dnsRules() {
+  const sources = uci.sections("podkop", "source");
+  const members = uci.sections("podkop", "member");
+  return uci.sections("podkop", "section").filter(
+    (rule) =>
+      rule.enabled !== "0" &&
+      main.ruleExit(rule, sources, members) === "servers" &&
+      !members.some(
+        (row) =>
+          row.section === rule[".name"] &&
+          row.role === "fallback" &&
+          row.source === "direct",
+      ),
+  );
+}
+
+// Show a preset for a legacy file only when it describes the existing route.
+function legacyDNS() {
+  const rows = uci.sections("podkop", "dns_server").filter(
+    (row) => row.type || row.server || row.via,
+  );
+  if (!rows.length) {
+    rows.push({
+      type: uci.get("podkop", "settings", "dns_type") || "doh",
+      server: uci.get("podkop", "settings", "dns_server") || "1.1.1.1",
+      via: uci.get("podkop", "settings", "dns_detour_section"),
+    });
+  }
+  const first = rows[0];
+  const via = first.via || "";
+  if (
+    rows.some((row) => (row.via || "") !== via) ||
+    (via && (!uci.get("podkop", via) || !dnsRules().some((rule) => rule[".name"] === via)))
+  ) {
+    return { mode: "", resolver: "custom" };
+  }
+  let resolver = "custom";
+  if (rows.length === 1) {
+    if (first.type === "provider" && !via) {
+      resolver = "provider";
+    } else if (first.type === "doh") {
+      const address = (first.server || "").replace(/^https:\/\//i, "");
+      resolver =
+        Object.keys(DNS_PRESETS).find((key) => DNS_PRESETS[key][0] === address) ||
+        resolver;
+    }
+  }
+  return { mode: via ? "vpn" : "split", resolver, via };
+}
+
+function dnsRoutingControls(section) {
+  const routing = section.option(form.ListValue, "dns_routing", _("DNS mode"));
+  routing.widget = "radio";
+  routing.orientation = "vertical";
+  routing.value("vpn", _("Through VPN for all sites"));
+  routing.value("split", _("Through VPN only for sites in rules"));
+  routing.forcewrite = true;
+  routing.cfgvalue = function (id) {
+    return uci.get("podkop", id, this.option) || legacyDNS().mode;
+  };
+  routing.renderWidget = function (id, index, value) {
+    const widget = form.ListValue.prototype.renderWidget.call(this, id, index, value);
+    const note = E("p", { "aria-live": "polite" });
+    const describe = (mode) => {
+      note.textContent =
+        mode === "vpn"
+          ? _("External DNS queries use the VPN even for sites opened directly.")
+          : mode === "split"
+            ? _("Sites in VPN rules use their exits. Other sites use the selected DNS directly.")
+            : _("The existing DNS list is active. Choose a mode to replace its routing.");
+    };
+    describe(value);
+    this.onchange = (_event, _id, mode) => describe(mode);
+    return E([], [widget, note]);
+  };
+
+  const ruleOption = section.option(
+    form.ListValue,
+    "dns_rule",
+    _("VPN rule"),
+    _("Uses the active exit and VPN fallbacks of the selected rule."),
+  );
+  ruleOption.depends("dns_routing", "vpn");
+  ruleOption.forcewrite = true;
+  ruleOption.retain = true;
+  ruleOption.cfgvalue = function (id) {
+    return (
+      uci.get("podkop", id, this.option) ||
+      legacyDNS().via ||
+      dnsRules()[0]?.[".name"] ||
+      ""
+    );
+  };
+  ruleOption.renderWidget = function (id, index, value) {
+    this.keylist = [];
+    this.vallist = [];
+    const rules = dnsRules();
+    rules.forEach((rule) => {
+      this.value(rule[".name"], String(rule.label || "").trim() || rule[".name"]);
+    });
+    if (rules.length === 1 && this.keylist[0] === value) {
+      return E([], [
+        E("strong", {}, [this.vallist[0]]),
+        new ui.Hiddenfield(value, { id: this.cbid(id) }).render(),
+      ]);
+    }
+    if (value && !this.keylist.includes(value)) {
+      this.value(value, _("%s (unavailable)").format(value));
+    }
+    if (!rules.length) this.value("", _("Choose a VPN rule"));
+    return form.ListValue.prototype.renderWidget.call(this, id, index, value);
+  };
+  ruleOption.validate = function (_id, value) {
+    return (
+      dnsRules().some((rule) => rule[".name"] === value) ||
+      _("Choose an enabled rule with servers and without a direct fallback")
+    );
+  };
+
+  function resolverOption(key, mode, title, fallback) {
+    const option = section.option(form.ListValue, key, title);
+    if (mode === "split") option.value("provider", _("The provider's DNS"));
+    option.value("cloudflare", _("Cloudflare (DoH)"));
+    option.value("google", _("Google (DoH)"));
+    option.value("quad9", _("Quad9 (DoH)"));
+    option.value("custom", _("Custom server"));
+    option.depends("dns_routing", mode);
+    option.retain = true;
+    option.forcewrite = true;
+    option.cfgvalue = function (id) {
+      const legacy = legacyDNS();
+      return uci.get("podkop", id, key) ||
+        (legacy.mode === mode ? legacy.resolver : fallback);
+    };
+  }
+  resolverOption("dns_resolver", "vpn", _("DNS service"), "cloudflare");
+  resolverOption("dns_split_resolver", "split", _("DNS for other sites"), "provider");
+
+  const outage = section.option(
+    form.ListValue,
+    "dns_direct_fallback",
+    _("If DNS through VPN is unavailable"),
+    _("Direct DNS is used only when explicitly allowed. Sites in VPN rules still need their exits."),
+  );
+  outage.value("0", _("Do not send DNS directly"));
+  outage.value("1", _("Allow direct DNS"));
+  outage.default = "0";
+  outage.depends("dns_routing", "vpn");
+  outage.retain = true;
+  return routing;
+}
+
 // The DNS servers in their order, a row each, dragged by the handle to another place, as the
 // rows of a rule are. A file without the list has the one server of its options as the first row:
 // it is made in the page and written with the next save, so opening the page changes nothing.
-function dnsServersTable(section) {
+function dnsServersTable(section, routing) {
   const o = section.option(
     form.SectionValue,
     "_dns_servers",
@@ -60,6 +218,9 @@ function dnsServersTable(section) {
     ),
   );
   const table = o.subsection;
+  o.depends("dns_routing", "");
+  o.depends({ dns_routing: "vpn", dns_resolver: "custom" });
+  o.depends({ dns_routing: "split", dns_split_resolver: "custom" });
   table.anonymous = true;
   table.addremove = true;
   table.sortable = true;
@@ -147,6 +308,13 @@ function dnsServersTable(section) {
   column.default = "doh";
   column.rmempty = false;
   keepUndrawn(column);
+  column.validate = function (_section_id, value) {
+    return (
+      value !== "provider" ||
+      routing.formvalue("settings") !== "vpn" ||
+      _("Provider DNS is available only in the split mode")
+    );
+  };
 
   column = table.option(form.Value, "server", _("Address"));
   Object.entries(main.DNS_SERVER_OPTIONS).forEach(([key, label]) => {
@@ -157,7 +325,7 @@ function dnsServersTable(section) {
   column.rmempty = false;
   keepUndrawn(column);
   column.validate = function (section_id, value) {
-    const validation = main.validateDNS(value);
+    const validation = main.validateDNS(value.replace(/^https:\/\//i, ""));
 
     if (validation.valid) {
       return true;
@@ -211,8 +379,11 @@ function dnsServersTable(section) {
     );
   };
   // the provider's row is reached the way it is: no detour for it
-  ["doh", "dot", "udp"].forEach((type) => column.depends("type", type));
+  ["doh", "dot", "udp"].forEach((type) =>
+    column.depends({ type, "podkop.settings.dns_routing": "" }),
+  );
   column.rmempty = true;
+  column.retain = true;
   column.validate = function (section_id, value) {
     if (!value) {
       return true;
@@ -244,7 +415,11 @@ function dnsServersTable(section) {
 }
 
 function createSettingsContent(section, singBoxFeatures = []) {
-  dnsServersTable(section);
+  const routing = dnsRoutingControls(section);
+  const advanced = section.option(form.Flag, "_dns_advanced", _("Advanced DNS settings"));
+  advanced.default = "0";
+  advanced.write = advanced.remove = () => {};
+  dnsServersTable(section, routing);
 
   let o = section.option(
     form.ListValue,
@@ -258,6 +433,16 @@ function createSettingsContent(section, singBoxFeatures = []) {
   o.value("fastest", _("The fastest first"));
   o.default = "order";
   o.rmempty = false;
+  o.retain = true;
+  o.depends({ _dns_advanced: "1", dns_routing: "" });
+  o.depends({ _dns_advanced: "1", dns_routing: "split", dns_split_resolver: "custom" });
+  o.depends({ _dns_advanced: "1", dns_routing: "vpn", dns_resolver: "custom", dns_direct_fallback: "0" });
+  const renderOrder = o.render;
+  o.render = function (...args) {
+    return uci.sections("podkop", "dns_server").length > 1
+      ? renderOrder.apply(this, args)
+      : E([]);
+  };
 
   // The names of the lists get a FakeIP IPv4 address in every mode, and never an IPv6 one:
   // the servers resolve them, in either family
@@ -291,6 +476,8 @@ function createSettingsContent(section, singBoxFeatures = []) {
   });
   o.default = "77.88.8.8";
   o.rmempty = false;
+  o.retain = true;
+  o.depends("_dns_advanced", "1");
   o.validate = function (section_id, value) {
     const validation = main.validateDNS(value);
 
