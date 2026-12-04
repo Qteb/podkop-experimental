@@ -332,6 +332,29 @@ func state(t *testing.T, s *Supervisor) string {
 	return strings.Fields(string(content))[0]
 }
 
+func TestFakeApplyRejectsDeletedDNSRule(t *testing.T) {
+	s, _, system, settings := fakeFixture(t)
+	t.Cleanup(func() { s.Stop() })
+	settings("one.lab.example", "60")
+	path := s.options.SettingsPath
+	config, err := os.ReadFile(path)
+	require.NoError(t, err)
+	dns := "\nconfig dns_server\n\toption type 'doh'\n\toption server '1.1.1.1'\n\toption via 'main'\n"
+	require.NoError(t, os.WriteFile(path, append(config, dns...), 0o644))
+	built := s.Boot()
+	require.True(t, built.OK, built.Message)
+	require.Contains(t, string(s.current.result.Config), `"detour": "main-out"`)
+	running := s.current
+	system.take()
+
+	require.NoError(t, os.WriteFile(path, []byte("config settings 'settings'\n\toption config_version '2'\n"+dns), 0o644))
+	result := s.Apply()
+	require.False(t, result.OK)
+	require.Contains(t, result.Message, "is no rule or source")
+	require.Same(t, running, s.current)
+	require.Empty(t, system.take())
+}
+
 // Settings sing-box refuses at boot: the router keeps its own DNS, nothing is taken.
 func TestFakeBootRefused(t *testing.T) {
 	s, fake, system, settings := fakeFixture(t)

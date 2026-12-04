@@ -496,16 +496,17 @@ func Load(parsed *uci.Package) (*Config, error) {
 	}
 	for _, row := range parsed.SectionsOfType("dns_server") {
 		server := strings.TrimSpace(row.Get("server"))
-		if row.Get("type") == "" && server == "" {
+		via := strings.TrimSpace(row.Get("via"))
+		if row.Get("type") == "" && server == "" && via == "" {
 			config.Settings.EmptyDNSRows++
 			continue
 		}
 		config.Settings.DNSUpstreams = append(config.Settings.DNSUpstreams, DNSUpstream{
-			Type: get(row, "type", "doh"), Server: server, Via: strings.TrimSpace(row.Get("via")),
+			Type: get(row, "type", "doh"), Server: server, Via: via,
 		})
 	}
 	if len(config.Settings.DNSUpstreams) == 0 {
-		config.Settings.DNSUpstreams = []DNSUpstream{{Type: config.Settings.DNSType, Server: config.Settings.DNSServer, Via: settings.Get("dns_detour_section")}}
+		config.Settings.DNSUpstreams = []DNSUpstream{{Type: config.Settings.DNSType, Server: config.Settings.DNSServer, Via: strings.TrimSpace(settings.Get("dns_detour_section"))}}
 	}
 	for _, member := range parsed.SectionsOfType("member") {
 		rule := config.Section(member.Get("section"))
@@ -669,15 +670,17 @@ func (c *Config) Exit(s *Section) string {
 	return ExitNone
 }
 
-// Routes tells whether a rule that is on goes somewhere. Without one sing-box has nothing to
-// do (a fresh install, every source emptied) and the router is left alone.
+// Routes tells whether a rule or an explicitly routed DNS server needs sing-box.
+// An invalid DNS detour still needs checking before the router is left alone.
 func (c *Config) Routes() bool {
 	for index := range c.Sections {
 		if c.Sections[index].Enabled && c.Exit(&c.Sections[index]) != ExitNone {
 			return true
 		}
 	}
-	return false
+	return slices.ContainsFunc(c.Settings.DNSUpstreams, func(server DNSUpstream) bool {
+		return server.Via != ""
+	})
 }
 
 // HasOutbound tells whether traffic of the rule leaves through an outbound of its own.
